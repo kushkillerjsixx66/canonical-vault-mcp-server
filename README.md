@@ -27,6 +27,20 @@ Plus two write tools, registered **only** when `GITHUB_WRITE_TOKEN` is set — o
 
 Scope is fixed by the Model Contribution Contract (`00_governance/contracts/model-contribution.md`) and `canonical_merge_authority: false`: no direct writes to the canonical branch, no path in a prohibited zone, no merge tool anywhere in this server.
 
+## Access tiers
+
+Access is priced by key (operator ruling, 2026-11-30). Callers present a key as `Authorization: Bearer <key>` (or `x-api-key`). No key — or an unrecognised key — is the free tier; the handshake never fails, and each call is gated individually.
+
+| Tier | Key | What you get |
+|---|---|---|
+| **Free** | none | The shop window: the vault index (`vault://index` / `VAULT_INDEX.md`) and README files, via `vault_get_canonical` (index only), `vault_get_file`, and the `vault://file/` template. Nothing else — no search, history, commits, directory listing, other resources, or prompt. |
+| **Paid** | issued by the operator | Full **read** surface: all read tools (`vault_list_directory`, `vault_get_file`, `vault_get_file_history`, `vault_get_commit`, `vault_search_files`, `vault_get_canonical`), all canonical resources, both resource templates, and the `vault_orientation` prompt. **$100,000/year** via Stripe checkout: https://buy.stripe.com/dRmbJ153m2ZLchL9yD7Vm06 — the operator issues your key after purchase. |
+| **Master** | the operator's single key | Unrestricted, including the governed write tools. There is exactly one master key (`VAULT_MASTER_KEY` is a single value — no list, no second master), and it is **never issued or sold**. |
+
+Paid keys do **not** include `vault_propose_change` or `vault_open_pr`. Governed writes are master-only: write authority is not for sale at any price.
+
+Server env: `VAULT_MASTER_KEY` (single value, sensitive), `VAULT_PAID_KEYS` (comma-separated issued keys), `PAID_ACCESS_URL` (optional override of the checkout link shown in tier-denial messages).
+
 ## The Lattice
 
 This server is part of **the Lattice** — a governance-first cognitive architecture for AI ("cognitive constitution"): layered gates (coherence · attention budget · reversibility), mandatory per-signal lineage, and refusal on insufficient evidence treated as a governed success.
@@ -66,6 +80,9 @@ https://canonical-vault-mcp-server.vercel.app/api/mcp
 | `GITHUB_WRITE_TOKEN` | No — write tools off without it | none | **Sensitive.** Fine-grained PAT: Contents R/W on `canonical-vault` only. |
 | `GITHUB_WRITE_BRANCH_ALLOWLIST` | No | `grok,claude,chatgpt,gemini,copilot,muse,notion` | Shared multi-model surface. Must never include `main`. |
 | `MODEL_WRITE_SCOPE` | No | unset | **Hard lock.** e.g. `grok` → this deployment may only write to branch `grok`. Overrides the multi-model allowlist. Use one deployment per model for true isolation. |
+| `VAULT_MASTER_KEY` | No | none | **Sensitive.** The single master access key (see Access tiers). Single value only — never a list. Without it, no caller can reach the master tier. |
+| `VAULT_PAID_KEYS` | No | none | Comma-separated issued paid keys (full read). Keys are added here by the operator after Stripe checkout. |
+| `PAID_ACCESS_URL` | No | the public Stripe payment link | Checkout URL named in tier-denial messages. |
 
 After changing env vars, redeploy production.
 

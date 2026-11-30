@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { CHARACTER_LIMIT, GITHUB_DEFAULT_REF, GITHUB_OWNER, GITHUB_REPO, MAX_FILE_BYTES, } from "../constants.js";
+import { isFreeReadablePath, paidDenied, } from "../access.js";
 import { githubGet, handleGitHubError, REPO_PATH } from "../services/github.js";
 import { ResponseFormat, } from "../types.js";
 const RefSchema = z
@@ -21,7 +22,7 @@ function truncate(text) {
         truncated: true,
     };
 }
-export function registerVaultTools(server) {
+export function registerVaultTools(server, tier = "free") {
     // ---------------------------------------------------------------------
     // vault_list_directory
     // ---------------------------------------------------------------------
@@ -64,6 +65,11 @@ Error Handling:
             openWorldHint: true,
         },
     }, async (params) => {
+        // Access tier gate: the free tier's discovery surface is the vault
+        // index, not live directory listing. Denied before any GitHub call.
+        if (tier === "free") {
+            return paidDenied("vault_list_directory");
+        }
         try {
             const data = await githubGet(`${REPO_PATH}/contents/${encodeURIComponent(params.path).replace(/%2F/g, "/")}`, { ref: params.ref });
             const entries = Array.isArray(data) ? data : [data];
@@ -134,6 +140,11 @@ Error Handling:
             openWorldHint: true,
         },
     }, async (params) => {
+        // Access tier gate: free tier may read READMEs and the index file
+        // only. Denied before any GitHub call.
+        if (tier === "free" && !isFreeReadablePath(params.path)) {
+            return paidDenied(`vault_get_file for '${params.path}'`);
+        }
         try {
             const data = await githubGet(`${REPO_PATH}/contents/${encodeURIComponent(params.path).replace(/%2F/g, "/")}`, { ref: params.ref });
             if (Array.isArray(data) || data.type !== "file") {
@@ -204,6 +215,9 @@ Error Handling:
             openWorldHint: true,
         },
     }, async (params) => {
+        if (tier === "free") {
+            return paidDenied("vault_get_file_history");
+        }
         try {
             const commits = await githubGet(`${REPO_PATH}/commits`, {
                 sha: params.ref,
@@ -278,6 +292,9 @@ Error Handling:
             openWorldHint: true,
         },
     }, async (params) => {
+        if (tier === "free") {
+            return paidDenied("vault_get_commit");
+        }
         try {
             const c = await githubGet(`${REPO_PATH}/commits/${params.sha}`);
             const output = {
@@ -363,6 +380,9 @@ Error Handling:
             openWorldHint: true,
         },
     }, async (params) => {
+        if (tier === "free") {
+            return paidDenied("vault_search_files");
+        }
         try {
             const q = `${params.query} repo:${GITHUB_OWNER}/${GITHUB_REPO}`;
             const data = await githubGet("/search/code", {

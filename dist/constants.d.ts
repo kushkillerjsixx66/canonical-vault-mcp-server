@@ -4,7 +4,7 @@ export declare const GITHUB_REPO: string;
 export declare const GITHUB_DEFAULT_REF: string;
 export declare const GITHUB_TOKEN: string | undefined;
 export declare const GITHUB_WRITE_TOKEN: string | undefined;
-export declare const KNOWN_MODEL_BRANCHES: readonly ["grok", "claude", "chatgpt", "gemini", "copilot", "muse"];
+export declare const KNOWN_MODEL_BRANCHES: readonly ["grok", "claude", "chatgpt", "gemini", "copilot", "muse", "notion"];
 export type ModelBranch = (typeof KNOWN_MODEL_BRANCHES)[number];
 /**
  * Optional write-scope env.

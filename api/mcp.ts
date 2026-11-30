@@ -1,6 +1,7 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { createServer } from "../src/server.js";
+import { extractPresentedKey, resolveTier } from "../src/access.js";
 
 /**
  * Stateless Streamable HTTP handler for the canonical-vault MCP server.
@@ -23,7 +24,11 @@ export default async function handler(
     return;
   }
 
-  const server = createServer();
+  // Access tier: resolved per request from the presented key
+  // (Authorization: Bearer, or x-api-key). No/unknown key = free tier;
+  // the handshake itself never errors — gating happens per call.
+  const tier = resolveTier(extractPresentedKey(req.headers));
+  const server = createServer(tier);
   const transport = new StreamableHTTPServerTransport({
     sessionIdGenerator: undefined,
     enableJsonResponse: true,

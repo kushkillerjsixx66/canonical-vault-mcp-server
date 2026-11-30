@@ -21,6 +21,7 @@ export const KNOWN_MODEL_BRANCHES = [
     "gemini",
     "copilot",
     "muse",
+    "notion",
 ];
 /**
  * Optional write-scope env.

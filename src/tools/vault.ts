@@ -7,6 +7,11 @@ import {
   GITHUB_REPO,
   MAX_FILE_BYTES,
 } from "../constants.js";
+import {
+  isFreeReadablePath,
+  paidDenied,
+  type AccessTier,
+} from "../access.js";
 import { githubGet, handleGitHubError, REPO_PATH } from "../services/github.js";
 import {
   GitHubCodeSearchResult,
@@ -41,7 +46,10 @@ function truncate(text: string): { text: string; truncated: boolean } {
   };
 }
 
-export function registerVaultTools(server: McpServer): void {
+export function registerVaultTools(
+  server: McpServer,
+  tier: AccessTier = "free"
+): void {
   // ---------------------------------------------------------------------
   // vault_list_directory
   // ---------------------------------------------------------------------
@@ -89,6 +97,11 @@ Error Handling:
       },
     },
     async (params: ListDirectoryInput) => {
+      // Access tier gate: the free tier's discovery surface is the vault
+      // index, not live directory listing. Denied before any GitHub call.
+      if (tier === "free") {
+        return paidDenied("vault_list_directory");
+      }
       try {
         const data = await githubGet<GitHubContentItem | GitHubContentItem[]>(
           `${REPO_PATH}/contents/${encodeURIComponent(params.path).replace(/%2F/g, "/")}`,
@@ -172,6 +185,11 @@ Error Handling:
       },
     },
     async (params: GetFileInput) => {
+      // Access tier gate: free tier may read READMEs and the index file
+      // only. Denied before any GitHub call.
+      if (tier === "free" && !isFreeReadablePath(params.path)) {
+        return paidDenied(`vault_get_file for '${params.path}'`);
+      }
       try {
         const data = await githubGet<GitHubFileContent>(
           `${REPO_PATH}/contents/${encodeURIComponent(params.path).replace(/%2F/g, "/")}`,
@@ -254,6 +272,9 @@ Error Handling:
       },
     },
     async (params: FileHistoryInput) => {
+      if (tier === "free") {
+        return paidDenied("vault_get_file_history");
+      }
       try {
         const commits = await githubGet<GitHubCommitSummary[]>(`${REPO_PATH}/commits`, {
           sha: params.ref,
@@ -335,6 +356,9 @@ Error Handling:
       },
     },
     async (params: GetCommitInput) => {
+      if (tier === "free") {
+        return paidDenied("vault_get_commit");
+      }
       try {
         const c = await githubGet<GitHubCommitDetail>(`${REPO_PATH}/commits/${params.sha}`);
         const output = {
@@ -427,6 +451,9 @@ Error Handling:
       },
     },
     async (params: SearchFilesInput) => {
+      if (tier === "free") {
+        return paidDenied("vault_search_files");
+      }
       try {
         const q = `${params.query} repo:${GITHUB_OWNER}/${GITHUB_REPO}`;
         const data = await githubGet<GitHubCodeSearchResult>("/search/code", {
