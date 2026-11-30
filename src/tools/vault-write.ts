@@ -11,6 +11,7 @@ import {
   WRITE_PATH_DENYLIST,
   modelSegmentFromPath,
 } from "../constants.js";
+import { masterDenied, type AccessTier } from "../access.js";
 import {
   githubCreatePullRequest,
   githubGetSha,
@@ -66,7 +67,10 @@ function assertWritable(branch: string, path: string): void {
   }
 }
 
-export function registerVaultWriteTools(server: McpServer): void {
+export function registerVaultWriteTools(
+  server: McpServer,
+  tier: AccessTier = "free"
+): void {
   const defaultBranch = LOCKED_WRITE_BRANCH || WRITE_BRANCH_ALLOWLIST[0];
   const scopeNote = WRITE_BRANCH_LOCKED
     ? ` This deployment is hard-locked to branch '${defaultBranch}' only.`
@@ -127,6 +131,12 @@ Error Handling:
       },
     },
     async (params: ProposeChangeInput) => {
+      // Access tier gate: governed writes are MASTER-only. Paid keys are
+      // full-read and never carry write authority — authority is not for
+      // sale. Denied before any governance check or GitHub call.
+      if (tier !== "master") {
+        return masterDenied("vault_propose_change");
+      }
       try {
         const branch = resolveBranch(params.branch);
         assertWritable(branch, params.path);
@@ -204,6 +214,10 @@ Error Handling:
       },
     },
     async (params: OpenPrInput) => {
+      // Access tier gate: MASTER-only, same as vault_propose_change.
+      if (tier !== "master") {
+        return masterDenied("vault_open_pr");
+      }
       try {
         const head = resolveBranch(params.head);
         if (!WRITE_BRANCH_ALLOWLIST.includes(head)) {

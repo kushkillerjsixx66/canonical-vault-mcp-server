@@ -1,5 +1,10 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
+import {
+  isFreeCanonicalName,
+  paidDenied,
+  type AccessTier,
+} from "../access.js";
 import { GITHUB_DEFAULT_REF } from "../constants.js";
 import { handleGitHubError } from "../services/github.js";
 import {
@@ -8,7 +13,10 @@ import {
   resourceUri,
 } from "../resources/canonical.js";
 
-export function registerCanonicalTools(server: McpServer): void {
+export function registerCanonicalTools(
+  server: McpServer,
+  tier: AccessTier = "free"
+): void {
   const names = CANONICAL_RESOURCES.map((r) => r.name) as [string, ...string[]];
 
   server.registerTool(
@@ -39,6 +47,10 @@ Prefer this over vault_get_file for constitution, invariants, gates, module-regi
       },
     },
     async (params: { name: string; ref: string }) => {
+      // Access tier gate: free tier gets the index resource only.
+      if (tier === "free" && !isFreeCanonicalName(params.name)) {
+        return paidDenied(`vault_get_canonical for '${params.name}'`);
+      }
       const resource = CANONICAL_RESOURCES.find((r) => r.name === params.name);
       if (!resource) {
         return {

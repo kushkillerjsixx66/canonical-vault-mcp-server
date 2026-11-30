@@ -1,5 +1,6 @@
 import { ResourceTemplate, } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { CHARACTER_LIMIT, GITHUB_DEFAULT_REF, GITHUB_OWNER, GITHUB_REPO, MAX_FILE_BYTES, } from "../constants.js";
+import { isFreeReadablePath, paidTierMessage, } from "../access.js";
 import { githubGet, handleGitHubError, REPO_PATH } from "../services/github.js";
 /**
  * Resource templates (MCP upgrade Phase 1, 2026-10-07).
@@ -43,7 +44,7 @@ function varString(value) {
         return value.join("/");
     return value ?? "";
 }
-export function registerResourceTemplates(server) {
+export function registerResourceTemplates(server, tier = "free") {
     // ----- vault://file/{+path} -------------------------------------------
     server.registerResource("vault-file", new ResourceTemplate("vault://file/{+path}", { list: undefined }), {
         title: "Vault File (by path)",
@@ -58,6 +59,19 @@ export function registerResourceTemplates(server) {
                         uri: uri.href,
                         mimeType: "text/plain",
                         text: "Error: vault://file/ requires a non-empty path, e.g. vault://file/VAULT_INDEX.md",
+                    },
+                ],
+            };
+        }
+        // Access tier gate: free tier may address READMEs and the index
+        // file only, same as vault_get_file. Denied before any GitHub call.
+        if (tier === "free" && !isFreeReadablePath(path)) {
+            return {
+                contents: [
+                    {
+                        uri: uri.href,
+                        mimeType: "text/plain",
+                        text: paidTierMessage(`vault://file/${path}`),
                     },
                 ],
             };
@@ -124,6 +138,18 @@ export function registerResourceTemplates(server) {
         mimeType: "text/markdown",
     }, async (uri, variables) => {
         const sha = varString(variables.sha).trim();
+        // Access tier gate: commit resources are paid-tier and above.
+        if (tier === "free") {
+            return {
+                contents: [
+                    {
+                        uri: uri.href,
+                        mimeType: "text/plain",
+                        text: paidTierMessage(`vault://commit/${sha || "…"}`),
+                    },
+                ],
+            };
+        }
         if (!sha) {
             return {
                 contents: [

@@ -1,8 +1,9 @@
 import { z } from "zod";
+import { isFreeCanonicalName, paidDenied, } from "../access.js";
 import { GITHUB_DEFAULT_REF } from "../constants.js";
 import { handleGitHubError } from "../services/github.js";
 import { CANONICAL_RESOURCES, fetchCanonicalContent, resourceUri, } from "../resources/canonical.js";
-export function registerCanonicalTools(server) {
+export function registerCanonicalTools(server, tier = "free") {
     const names = CANONICAL_RESOURCES.map((r) => r.name);
     server.registerTool("vault_get_canonical", {
         title: "Get Canonical Substrate Document",
@@ -29,6 +30,10 @@ Prefer this over vault_get_file for constitution, invariants, gates, module-regi
             openWorldHint: true,
         },
     }, async (params) => {
+        // Access tier gate: free tier gets the index resource only.
+        if (tier === "free" && !isFreeCanonicalName(params.name)) {
+            return paidDenied(`vault_get_canonical for '${params.name}'`);
+        }
         const resource = CANONICAL_RESOURCES.find((r) => r.name === params.name);
         if (!resource) {
             return {

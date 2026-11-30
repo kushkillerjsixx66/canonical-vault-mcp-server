@@ -10,7 +10,11 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { createServer } from "./server.js";
 
 async function main(): Promise<void> {
-  const server = createServer();
+  // Stdio is a local, operator-run process: if a master key is
+  // configured in the environment, this process is the operator's own
+  // client and runs at the master tier. Otherwise it runs free-tier,
+  // exactly like an unauthenticated HTTP caller.
+  const server = createServer(process.env.VAULT_MASTER_KEY ? "master" : "free");
   const transport = new StdioServerTransport();
   await server.connect(transport);
   console.error("canonical-vault-mcp-server running via stdio");

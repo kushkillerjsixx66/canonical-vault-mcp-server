@@ -9,6 +9,11 @@ import {
   GITHUB_REPO,
   MAX_FILE_BYTES,
 } from "../constants.js";
+import {
+  isFreeReadablePath,
+  paidTierMessage,
+  type AccessTier,
+} from "../access.js";
 import { githubGet, handleGitHubError, REPO_PATH } from "../services/github.js";
 import type { GitHubCommitDetail, GitHubFileContent } from "../types.js";
 
@@ -54,7 +59,10 @@ function varString(value: string | string[] | undefined): string {
   return value ?? "";
 }
 
-export function registerResourceTemplates(server: McpServer): void {
+export function registerResourceTemplates(
+  server: McpServer,
+  tier: AccessTier = "free"
+): void {
   // ----- vault://file/{+path} -------------------------------------------
   server.registerResource(
     "vault-file",
@@ -77,6 +85,19 @@ export function registerResourceTemplates(server: McpServer): void {
               uri: uri.href,
               mimeType: "text/plain",
               text: "Error: vault://file/ requires a non-empty path, e.g. vault://file/VAULT_INDEX.md",
+            },
+          ],
+        };
+      }
+      // Access tier gate: free tier may address READMEs and the index
+      // file only, same as vault_get_file. Denied before any GitHub call.
+      if (tier === "free" && !isFreeReadablePath(path)) {
+        return {
+          contents: [
+            {
+              uri: uri.href,
+              mimeType: "text/plain",
+              text: paidTierMessage(`vault://file/${path}`),
             },
           ],
         };
@@ -153,6 +174,18 @@ export function registerResourceTemplates(server: McpServer): void {
     },
     async (uri: URL, variables) => {
       const sha = varString(variables.sha).trim();
+      // Access tier gate: commit resources are paid-tier and above.
+      if (tier === "free") {
+        return {
+          contents: [
+            {
+              uri: uri.href,
+              mimeType: "text/plain",
+              text: paidTierMessage(`vault://commit/${sha || "…"}`),
+            },
+          ],
+        };
+      }
       if (!sha) {
         return {
           contents: [

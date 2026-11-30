@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { GITHUB_DEFAULT_REF, GITHUB_OWNER, GITHUB_REPO, LOCKED_WRITE_BRANCH, MODEL_WRITE_SCOPE, WRITE_BRANCH_ALLOWLIST, WRITE_BRANCH_LOCKED, WRITE_PATH_DENYLIST, modelSegmentFromPath, } from "../constants.js";
+import { masterDenied } from "../access.js";
 import { githubCreatePullRequest, githubGetSha, githubPutFile, handleGitHubError, } from "../services/github-write.js";
 import { createPullRequestWithinScope, PullRequestTargetScopeError } from "../services/pr-scope.js";
 import { resolveWriteBranch, WriteBranchScopeError } from "../services/write-branch-scope.js";
@@ -35,7 +36,7 @@ function assertWritable(branch, path) {
             `(write to branch '${modelSeg}' or use a path under vault/${branch}/).`);
     }
 }
-export function registerVaultWriteTools(server) {
+export function registerVaultWriteTools(server, tier = "free") {
     const defaultBranch = LOCKED_WRITE_BRANCH || WRITE_BRANCH_ALLOWLIST[0];
     const scopeNote = WRITE_BRANCH_LOCKED
         ? ` This deployment is hard-locked to branch '${defaultBranch}' only.`
@@ -88,6 +89,12 @@ Error Handling:
             openWorldHint: true,
         },
     }, async (params) => {
+        // Access tier gate: governed writes are MASTER-only. Paid keys are
+        // full-read and never carry write authority — authority is not for
+        // sale. Denied before any governance check or GitHub call.
+        if (tier !== "master") {
+            return masterDenied("vault_propose_change");
+        }
         try {
             const branch = resolveBranch(params.branch);
             assertWritable(branch, params.path);
@@ -155,6 +162,10 @@ Error Handling:
             openWorldHint: true,
         },
     }, async (params) => {
+        // Access tier gate: MASTER-only, same as vault_propose_change.
+        if (tier !== "master") {
+            return masterDenied("vault_open_pr");
+        }
         try {
             const head = resolveBranch(params.head);
             if (!WRITE_BRANCH_ALLOWLIST.includes(head)) {
