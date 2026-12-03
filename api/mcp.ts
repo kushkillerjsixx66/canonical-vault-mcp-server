@@ -43,7 +43,13 @@ export default async function handler(
     await server.connect(transport);
     await transport.handleRequest(req, res, req.body);
   } catch (error) {
-    console.error("MCP request error:", error);
+    // Audit 2026-12-03: log the error's class and message only. Raw
+    // error objects can carry upstream request/response detail
+    // (headers, URLs with credentials) into logs.
+    console.error(
+      "MCP request error:",
+      error instanceof Error ? `${error.name}: ${error.message}` : "unknown error"
+    );
     if (!res.headersSent) {
       res.status(500).json({
         jsonrpc: "2.0",
