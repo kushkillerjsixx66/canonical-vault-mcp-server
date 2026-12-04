@@ -12,7 +12,7 @@ import {
   AGENT_BRANCH_MAP,
   isValidAgent,
   branchForAgent,
-} from "../src/services/vaultWriteService.js";
+} from "../src/services/agent-branch-map.js";
 
 describe("write branch allowlist (governance invariant)", () => {
   it("never includes the canonical/default branch", () => {
@@ -85,7 +85,7 @@ describe("modelSegmentFromPath", () => {
   });
 });
 
-describe("vaultWriteService agent branch mapping", () => {
+describe("agent-branch-map agent branch mapping", () => {
   it("recognises exactly the four governed agents", () => {
     for (const a of ["chatgpt", "claude", "grok", "gemini"]) {
       assert.equal(isValidAgent(a), true, a);

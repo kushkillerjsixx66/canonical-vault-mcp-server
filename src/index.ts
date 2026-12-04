@@ -14,6 +14,18 @@ async function main(): Promise<void> {
   // configured in the environment, this process is the operator's own
   // client and runs at the master tier. Otherwise it runs free-tier,
   // exactly like an unauthenticated HTTP caller.
+  //
+  // Audit 2026-12-03: this elevation rests on environment presence, not
+  // on a key presented per request (the HTTP path resolves tier per
+  // request). It is announced loudly so the divergence is never silent:
+  // any process that can read this environment inherits master tier.
+  if (process.env.VAULT_MASTER_KEY) {
+    console.error(
+      "WARNING: stdio entry point running at MASTER tier because " +
+      "VAULT_MASTER_KEY is present in the environment. Any process with " +
+      "access to this environment inherits unrestricted vault access."
+    );
+  }
   const server = createServer(process.env.VAULT_MASTER_KEY ? "master" : "free");
   const transport = new StdioServerTransport();
   await server.connect(transport);
