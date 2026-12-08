@@ -8,7 +8,6 @@ import {
   MODEL_WRITE_SCOPE,
   WRITE_BRANCH_ALLOWLIST,
   WRITE_BRANCH_LOCKED,
-  WRITE_PATH_DENYLIST,
   canonicalizeRepoPath,
   isProhibitedCanonicalPath,
   modelSegmentFromPath,
