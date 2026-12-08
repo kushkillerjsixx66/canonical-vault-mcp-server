@@ -133,7 +133,10 @@ export function modelSegmentFromPath(path: string): string | undefined {
 export function canonicalizeRepoPath(path: string): string | undefined {
   // GitHub's Contents API path must not contain ASCII control characters.
   // Reject them before normalization so no later layer interprets them differently.
-  if (/[\\u0000-\\u001F\\u007F]/.test(path)) return undefined;
+  if (Array.from(path).some((char) => {
+    const code = char.charCodeAt(0);
+    return code < 32 || code === 127;
+  })) return undefined;
   const segments: string[] = [];
   for (const seg of path.replace(/\\/g, "/").split("/")) {
     if (seg === "" || seg === ".") continue;
