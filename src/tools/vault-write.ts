@@ -43,7 +43,7 @@ function resolveBranch(requested: string | undefined): string {
   }
 }
 
-function assertWritable(branch: string, path: string): void {
+function assertWritable(branch: string, path: string): string {
   if (!WRITE_BRANCH_ALLOWLIST.includes(branch)) {
     throw new WriteScopeError(
       `'${branch}' is not a governed write branch (allowed: ${WRITE_BRANCH_ALLOWLIST.join(", ")}). ` +
@@ -79,6 +79,7 @@ function assertWritable(branch: string, path: string): void {
         `(write to branch '${modelSeg}' or use a path under vault/${branch}/).`
     );
   }
+  return canonicalPath;
 }
 
 export function registerVaultWriteTools(
@@ -153,7 +154,7 @@ Error Handling:
       }
       try {
         const branch = resolveBranch(params.branch);
-        assertWritable(branch, params.path);
+        const canonicalPath = assertWritable(branch, params.path);
 
         const sha = await githubGetSha(canonicalPath, branch);
         const result = await githubPutFile<GitHubContentPutResponse>(canonicalPath, {
