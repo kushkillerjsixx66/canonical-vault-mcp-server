@@ -131,6 +131,12 @@ export function modelSegmentFromPath(path: string): string | undefined {
  * callers must refuse both.
  */
 export function canonicalizeRepoPath(path: string): string | undefined {
+  // GitHub's Contents API path must not contain ASCII control characters.
+  // Reject them before normalization so no later layer interprets them differently.
+  if (Array.from(path).some((char) => {
+    const code = char.charCodeAt(0);
+    return code < 32 || code === 127;
+  })) return undefined;
   const segments: string[] = [];
   for (const seg of path.replace(/\\/g, "/").split("/")) {
     if (seg === "" || seg === ".") continue;
@@ -146,3 +152,10 @@ export function canonicalizeRepoPath(path: string): string | undefined {
 
 export const CHARACTER_LIMIT = 25000;
 export const MAX_FILE_BYTES = 500_000;
+
+
+/** Case-insensitive protected-zone check for an already canonical repository path. */
+export function isProhibitedCanonicalPath(canonicalPath: string): boolean {
+  const policyPath = canonicalPath.toLowerCase();
+  return WRITE_PATH_DENYLIST.some((pattern) => pattern.test(policyPath));
+}

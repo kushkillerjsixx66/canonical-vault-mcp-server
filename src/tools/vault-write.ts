@@ -8,8 +8,8 @@ import {
   MODEL_WRITE_SCOPE,
   WRITE_BRANCH_ALLOWLIST,
   WRITE_BRANCH_LOCKED,
-  WRITE_PATH_DENYLIST,
   canonicalizeRepoPath,
+  isProhibitedCanonicalPath,
   modelSegmentFromPath,
 } from "../constants.js";
 import { masterDenied, type AccessTier } from "../access.js";
@@ -65,7 +65,7 @@ function assertWritable(branch: string, path: string): string {
       `'${path}' is not a repo-relative file path (escapes the repo root or names no file). Refusing to write.`
     );
   }
-  if (WRITE_PATH_DENYLIST.some((rx) => rx.test(canonicalPath))) {
+  if (isProhibitedCanonicalPath(canonicalPath)) {
     throw new WriteScopeError(
       `'${path}' is in a prohibited zone (direct_canonical_mutation). Refusing to write.`
     );
