@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { canonicalizeRepoPath, WRITE_PATH_DENYLIST } from "../src/constants.ts";
+import { canonicalizeRepoPath, isProhibitedCanonicalPath } from "../src/constants.ts";
 
 const denied = (p: string) => {
   const c = canonicalizeRepoPath(p);
-  return c !== undefined && WRITE_PATH_DENYLIST.some((rx) => rx.test(c));
+  return c !== undefined && isProhibitedCanonicalPath(c);
 };
 
 test("plain prohibited paths are unchanged and denied", () => {
@@ -50,4 +50,26 @@ test("ordinary governed paths pass through intact", () => {
   assert.equal(denied("vault/muse/notes/day.md"), false);
   // A `..` that stays inside the repo and out of the denylist is fine.
   assert.equal(canonicalizeRepoPath("vault/muse/../grok/x.md"), "vault/grok/x.md");
+});
+
+
+test("protected zones are case-insensitive after canonicalization", () => {
+  for (const path of [
+    "00_GOVERNANCE/CONSTITUTION/v1.md",
+    "06_IP_LEGAL/priority.md",
+    "dir/.GIT/config",
+    "vault/../06_IP_LEGAL/notes.md",
+  ]) {
+    expectDenied(path);
+  }
+});
+
+function expectDenied(path: string): void {
+  assert.equal(denied(path), true, path);
+}
+
+test("ASCII control characters are refused before any path can be used", () => {
+  for (const path of ["notes\\u0000.md", "notes\\u001f.md", "notes\\u007f.md"]) {
+    assert.equal(canonicalizeRepoPath(path), undefined, path);
+  }
 });
