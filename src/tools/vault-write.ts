@@ -9,6 +9,7 @@ import {
   WRITE_BRANCH_ALLOWLIST,
   WRITE_BRANCH_LOCKED,
   WRITE_PATH_DENYLIST,
+  canonicalizeRepoPath,
   modelSegmentFromPath,
 } from "../constants.js";
 import { masterDenied, type AccessTier } from "../access.js";
@@ -42,7 +43,7 @@ function resolveBranch(requested: string | undefined): string {
   }
 }
 
-function assertWritable(branch: string, path: string): void {
+function assertWritable(branch: string, path: string): string {
   if (!WRITE_BRANCH_ALLOWLIST.includes(branch)) {
     throw new WriteScopeError(
       `'${branch}' is not a governed write branch (allowed: ${WRITE_BRANCH_ALLOWLIST.join(", ")}). ` +
@@ -51,13 +52,26 @@ function assertWritable(branch: string, path: string): void {
         `Each model must write only to its own branch (e.g. grok → grok, claude → claude).`
     );
   }
-  if (WRITE_PATH_DENYLIST.some((rx) => rx.test(path))) {
+  // Canonicalize BEFORE any prefix test: the denylist and the
+  // model-owned-path grammar are prefix-anchored, so the raw caller
+  // path must not reach them un-normalized — a leading slash, a
+  // backslash, or a dot segment (`vault/../06_ip_legal/x`) would
+  // otherwise step around the prefix while GitHub resolves the write
+  // into the prohibited zone. A path that escapes the repo root (or
+  // names no file) is refused outright.
+  const canonicalPath = canonicalizeRepoPath(path);
+  if (canonicalPath === undefined) {
+    throw new WriteScopeError(
+      `'${path}' is not a repo-relative file path (escapes the repo root or names no file). Refusing to write.`
+    );
+  }
+  if (WRITE_PATH_DENYLIST.some((rx) => rx.test(canonicalPath))) {
     throw new WriteScopeError(
       `'${path}' is in a prohibited zone (direct_canonical_mutation). Refusing to write.`
     );
   }
   // Path/branch coherence: vault|runtime|00_governance/<model>/… requires branch === model
-  const modelSeg = modelSegmentFromPath(path);
+  const modelSeg = modelSegmentFromPath(canonicalPath);
   if (modelSeg && modelSeg !== branch) {
     throw new WriteScopeError(
       `Path '${path}' is owned by model '${modelSeg}' but target branch is '${branch}'. ` +
@@ -65,6 +79,7 @@ function assertWritable(branch: string, path: string): void {
         `(write to branch '${modelSeg}' or use a path under vault/${branch}/).`
     );
   }
+  return canonicalPath;
 }
 
 export function registerVaultWriteTools(
@@ -139,10 +154,10 @@ Error Handling:
       }
       try {
         const branch = resolveBranch(params.branch);
-        assertWritable(branch, params.path);
+        const canonicalPath = assertWritable(branch, params.path);
 
-        const sha = await githubGetSha(params.path, branch);
-        const result = await githubPutFile<GitHubContentPutResponse>(params.path, {
+        const sha = await githubGetSha(canonicalPath, branch);
+        const result = await githubPutFile<GitHubContentPutResponse>(canonicalPath, {
           message: params.message,
           branch,
           content: Buffer.from(params.content, "utf-8").toString("base64"),
@@ -150,7 +165,7 @@ Error Handling:
         });
 
         const output = {
-          path: params.path,
+          path: canonicalPath,
           branch,
           commit_sha: result.commit.sha,
           commit_url: result.commit.html_url,

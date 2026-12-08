@@ -116,5 +116,33 @@ export function modelSegmentFromPath(path: string): string | undefined {
   return m ? m[2].toLowerCase() : undefined;
 }
 
+/**
+ * Lexically canonicalize a repo-relative path before any scope test.
+ *
+ * The denylist and the model-owned-path grammar are prefix tests; a raw
+ * caller-supplied path must not be able to step around them with
+ * leading slashes, backslashes, duplicate slashes, or dot segments
+ * (e.g. `/06_ip_legal/x`, `vault/../06_ip_legal/x`, `06_ip_legal//x`).
+ * This is pure lexical resolution — no filesystem or API access — and
+ * mirrors what GitHub's Contents API effectively resolves server-side.
+ *
+ * Returns the canonical path, or undefined when the path escapes the
+ * repo root (a `..` with nothing to pop) or names no file at all —
+ * callers must refuse both.
+ */
+export function canonicalizeRepoPath(path: string): string | undefined {
+  const segments: string[] = [];
+  for (const seg of path.replace(/\\/g, "/").split("/")) {
+    if (seg === "" || seg === ".") continue;
+    if (seg === "..") {
+      if (segments.length === 0) return undefined;
+      segments.pop();
+      continue;
+    }
+    segments.push(seg);
+  }
+  return segments.length > 0 ? segments.join("/") : undefined;
+}
+
 export const CHARACTER_LIMIT = 25000;
 export const MAX_FILE_BYTES = 500_000;
