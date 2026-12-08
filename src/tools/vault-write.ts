@@ -155,8 +155,8 @@ Error Handling:
         const branch = resolveBranch(params.branch);
         assertWritable(branch, params.path);
 
-        const sha = await githubGetSha(params.path, branch);
-        const result = await githubPutFile<GitHubContentPutResponse>(params.path, {
+        const sha = await githubGetSha(canonicalPath, branch);
+        const result = await githubPutFile<GitHubContentPutResponse>(canonicalPath, {
           message: params.message,
           branch,
           content: Buffer.from(params.content, "utf-8").toString("base64"),
@@ -164,7 +164,7 @@ Error Handling:
         });
 
         const output = {
-          path: params.path,
+          path: canonicalPath,
           branch,
           commit_sha: result.commit.sha,
           commit_url: result.commit.html_url,
