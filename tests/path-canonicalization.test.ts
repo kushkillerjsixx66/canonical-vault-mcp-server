@@ -69,7 +69,8 @@ function expectDenied(path: string): void {
 }
 
 test("ASCII control characters are refused before any path can be used", () => {
-  for (const path of ["notes\\u0000.md", "notes\\u001f.md", "notes\\u007f.md"]) {
+  for (const code of [0, 31, 127]) {
+    const path = "notes" + String.fromCharCode(code) + ".md";
     assert.equal(canonicalizeRepoPath(path), undefined, path);
   }
 });
