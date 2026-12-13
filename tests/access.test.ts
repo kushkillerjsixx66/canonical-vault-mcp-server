@@ -116,6 +116,82 @@ describe("extractPresentedKey", () => {
   });
 });
 
+describe("resolveTier with source", () => {
+  it("resolves a paid key via query to paid", () => {
+    assert.equal(access.resolveTier("paid-secret-111", "query"), "paid");
+    assert.equal(access.resolveTier("paid-secret-222", "query"), "paid");
+  });
+
+  it("resolves the master key via query to free, never master", () => {
+    assert.equal(access.resolveTier("master-secret-aaa", "query"), "free");
+  });
+
+  it("resolves an unknown key via query to free", () => {
+    assert.equal(access.resolveTier("some-random-key", "query"), "free");
+  });
+
+  it("header source keeps the original behaviour", () => {
+    assert.equal(access.resolveTier("master-secret-aaa", "header"), "master");
+    assert.equal(access.resolveTier("paid-secret-111", "header"), "paid");
+  });
+});
+
+describe("extractQueryKey", () => {
+  it("reads the key parameter and trims it", () => {
+    assert.equal(access.extractQueryKey({ key: " abc123 " }), "abc123");
+  });
+
+  it("takes the first value of a repeated parameter and handles absence", () => {
+    assert.equal(
+      access.extractQueryKey({ key: ["first", "second"] }),
+      "first"
+    );
+    assert.equal(access.extractQueryKey({}), undefined);
+    assert.equal(access.extractQueryKey({ key: "" }), undefined);
+    assert.equal(access.extractQueryKey({ key: "   " }), undefined);
+    assert.equal(access.extractQueryKey({ other: "x" }), undefined);
+  });
+});
+
+describe("resolveRequestTier", () => {
+  it("uses the query key when no header is presented", () => {
+    assert.equal(
+      access.resolveRequestTier({}, { key: "paid-secret-111" }),
+      "paid"
+    );
+    assert.equal(access.resolveRequestTier({}, {}), "free");
+    assert.equal(
+      access.resolveRequestTier({}, { key: "master-secret-aaa" }),
+      "free"
+    );
+  });
+
+  it("header wins over query, absolutely", () => {
+    assert.equal(
+      access.resolveRequestTier(
+        { authorization: "Bearer master-secret-aaa" },
+        { key: "paid-secret-111" }
+      ),
+      "master"
+    );
+    assert.equal(
+      access.resolveRequestTier(
+        { authorization: "Bearer paid-secret-111" },
+        { key: "master-secret-aaa" }
+      ),
+      "paid"
+    );
+    // A presented-but-unrecognised header does NOT fall through to the query.
+    assert.equal(
+      access.resolveRequestTier(
+        { authorization: "Bearer nope" },
+        { key: "paid-secret-111" }
+      ),
+      "free"
+    );
+  });
+});
+
 describe("free-tier path and resource gates", () => {
   it("allows READMEs and the index file at any depth", () => {
     for (const p of [
