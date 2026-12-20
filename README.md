@@ -31,8 +31,6 @@ Scope is fixed by the Model Contribution Contract (`00_governance/contracts/mode
 
 Access is priced by key (operator ruling, 2026-11-30). Callers present a key as `Authorization: Bearer <key>` (or `x-api-key`). No key — or an unrecognised key — is the free tier; the handshake never fails, and each call is gated individually.
 
-Some MCP clients cannot send a static header (notably ChatGPT's custom-connector form, which offers OAuth or no authentication only). For those, a paid key may instead be presented as a URL query parameter: `https://canonical-vault-mcp-server.vercel.app/api/mcp?key=<paid-key>` (operator ruling, 2026-12-13). The URL channel is **paid-only**: a master key in the URL resolves to the free tier, never to master, so the write-capable credential can never travel in a URL. A presented header always wins over the query parameter. A key in a URL is visible in the client's stored connector config, server logs, and browser history — if one leaks, revoke it per seat (remove it from `VAULT_PAID_KEYS` and redeploy) and issue a fresh key.
-
 | Tier | Key | What you get |
 |---|---|---|
 | **Free** | none | The shop window: the vault index (`vault://index` / `VAULT_INDEX.md`) and README files, via `vault_get_canonical` (index only), `vault_get_file`, and the `vault://file/` template. Nothing else — no search, history, commits, directory listing, other resources, or prompt. |

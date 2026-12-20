@@ -24,21 +24,6 @@ import { createHash, timingSafeEqual } from "node:crypto";
  * resolution always sees the current process env — the same pattern as
  * Vara's config.master_key(). Several constants in constants.ts are
  * evaluated at import time; tier keys deliberately are not.
- *
- * URL-key channel (operator ruling, 2026-12-13). Some MCP clients
- * (notably ChatGPT's custom-connector form) offer OAuth or no
- * authentication and no field for a static header, so a key presented
- * as a URL query parameter — `?key=<paid-key>` — is accepted as a
- * fallback when no header key is presented. The channel is PAID-ONLY
- * by design: a master key presented via URL resolves to FREE, never
- * to master, so the write-capable credential can never travel in a
- * URL. A presented header always wins over the query parameter, and
- * a presented-but-unrecognised header does NOT fall through to the
- * query — header precedence is absolute, and the request fails closed
- * to free. The key in a URL is visible in the client's stored
- * connector config, server logs, and browser history; per-seat
- * revocation (remove the key from VAULT_PAID_KEYS and redeploy) is
- * the remedy for a leaked URL key.
  */
 
 export type AccessTier = "free" | "paid" | "master";
@@ -90,20 +75,12 @@ export function constantTimeEqual(a: string, b: string): boolean {
  * Resolve the caller's tier from a presented key.
  * Master is checked BEFORE the paid list and wins if a value were ever
  * dual-listed. No key / unknown key resolves to FREE (never an error).
- *
- * `source` is the channel the key arrived on. "header" is the default
- * and preserves the original behaviour. "query" is the URL-key
- * channel: paid-only by design — a master key presented via URL
- * resolves to FREE, never to master.
  */
-export function resolveTier(
-  presentedKey?: string | null,
-  source: "header" | "query" = "header"
-): AccessTier {
+export function resolveTier(presentedKey?: string | null): AccessTier {
   if (!presentedKey) return "free";
 
   const master = masterKey();
-  if (source === "header" && master && constantTimeEqual(presentedKey, master)) {
+  if (master && constantTimeEqual(presentedKey, master)) {
     return "master";
   }
 
@@ -137,36 +114,6 @@ export function extractPresentedKey(
   if (apiKey && apiKey.trim().length > 0) return apiKey.trim();
 
   return undefined;
-}
-
-/**
- * Extract the presented key from the URL query parameter `?key=`.
- * The query value may be a string or an array (repeated parameter);
- * the first value wins. Absent or blank resolves to undefined.
- */
-export function extractQueryKey(
-  query: Record<string, string | string[] | undefined>
-): string | undefined {
-  const raw = query["key"];
-  const first = Array.isArray(raw) ? raw[0] : raw;
-  if (first && first.trim().length > 0) return first.trim();
-  return undefined;
-}
-
-/**
- * Resolve the request's tier from its headers and query, with header
- * precedence absolute: a presented header key decides the tier (even
- * when unrecognised — no fall-through to the query), and the `?key=`
- * query parameter is consulted only when no header key is presented.
- * The query channel is paid-only (see resolveTier).
- */
-export function resolveRequestTier(
-  headers: Record<string, string | string[] | undefined>,
-  query: Record<string, string | string[] | undefined>
-): AccessTier {
-  const headerKey = extractPresentedKey(headers);
-  if (headerKey) return resolveTier(headerKey, "header");
-  return resolveTier(extractQueryKey(query), "query");
 }
 
 /**
